@@ -19,6 +19,9 @@ commit-msg:
 pre-push:
   jobs:
     - name: check
-      run: mise run check
+      # The whole output also goes to check.log in the git dir (a worktree has its own), so a failing test's name stays
+      # readable when the push's output was cut short (a grep, a tail). Kit: ~/.1dot/kit/lefthook.yml.
+      run: |
+        bash -c 'log=$(git rev-parse --git-dir)/check.log; set -o pipefail; mise run check 2>&1 | tee "$log" || { echo "check failed; the whole output: $log"; exit 1; }'
       skip:
         - run: test -f .public-repo
