@@ -4,7 +4,8 @@
 # and in a public repo no links to private claude.ai pages.
 #   public-guard staged            pre-commit: staged lines, file names, new images, author and committer
 #   public-guard msg <file>        commit-msg: the message, author and committer (sees git commit --author)
-#   public-guard range <base>      CI: every commit after <base>, plus PR_TITLE and PR_BODY from the environment
+#   public-guard range <base> [<head>]  CI: every commit after <base> up to <head> (default HEAD), plus PR_TITLE
+#                                  and PR_BODY from the environment; GitHub may be the committer (its merges)
 # Words come from $NEVER_PUBLIC_WORDS (CI secret) or $NEVER_PUBLIC_FILE (default ~/.1dot/kit/never-public.txt):
 # one per line, whole word, any case. Without a list only the word check is skipped; the other checks still run.
 # A public repo has a committed .public-repo file holding the one email allowed as author and committer.
@@ -152,28 +153,28 @@ case "${1:-}" in
     check_own_ident
     ;;
   range)
-    base="${2:-}"
-    [ -n "$base" ] || { say "usage: public-guard range <base>"; exit 2; }
+    base="${2:-}" head="${3:-HEAD}"
+    [ -n "$base" ] || { say "usage: public-guard range <base> [<head>]"; exit 2; }
     load_words
-    git log -p --no-color -U0 --src-prefix=a/ --dst-prefix=b/ --format='COMMIT %h' "$base..HEAD" | added_lines | grep -av '^tools/public-guard:' >"$tmp/text" || true
-    git log --format='%h' "$base..HEAD" | while IFS= read -r c; do
+    git log -p --no-color -U0 --src-prefix=a/ --dst-prefix=b/ --format='COMMIT %h' "$base..$head" | added_lines | grep -av '^tools/public-guard:' >"$tmp/text" || true
+    git log --format='%h' "$base..$head" | while IFS= read -r c; do
       git log -1 --format=%B "$c" | sed "s/^/commit $c message\t/"
       git diff-tree -r --no-commit-id --name-only --diff-filter=AR "$c" | sed 's/^/file name\t/'
     done >>"$tmp/text"
     { [ -n "${PR_TITLE:-}" ] && printf '%s\n' "$PR_TITLE" | sed 's/^/PR title\t/'
       [ -n "${PR_BODY:-}" ] && printf '%s\n' "$PR_BODY" | sed 's/^/PR body\t/'; } >>"$tmp/text" || true
-    check_words "$base..HEAD"
-    check_ai "$base..HEAD"
+    check_words "$base..$head"
+    check_ai "$base..$head"
     while IFS= read -r path; do
-      [ -f "$path" ] && check_image "$path" "$path"
-    done < <(git diff --name-only --diff-filter=AR "$base...HEAD")
+      [[ $path =~ $IMG_RE ]] && git show "$head:$path" >"$tmp/img" 2>/dev/null && check_image "$path" "$tmp/img"
+    done < <(git diff --name-only --diff-filter=AR "$base...$head")
     load_public
     while IFS=$'\t' read -r c a cm; do
       check_ident "commit $c author" "$a"
-      check_ident "commit $c committer" "$cm"
-    done < <(git log --format=$'%h\t%an <%ae>\t%cn <%ce>' "$base..HEAD")
+      [ "$cm" = "GitHub <noreply@github.com>" ] || check_ident "commit $c committer" "$cm"
+    done < <(git log --format=$'%h\t%an <%ae>\t%cn <%ce>' "$base..$head")
     ;;
-  *) say "usage: public-guard staged | msg <file> | range <base>"; exit 2 ;;
+  *) say "usage: public-guard staged | msg <file> | range <base> [<head>]"; exit 2 ;;
 esac
 
 [ "$fail" = 0 ] || { say "stopped: this would not be safe in a public repo"; exit 1; }
