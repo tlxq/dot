@@ -45,6 +45,13 @@ jobs:
         if: hashFiles('.github/apt-packages') != ''
         run: sudo apt-get update -qq && xargs -a .github/apt-packages sudo apt-get install -y -qq --no-install-recommends
       - uses: jdx/mise-action@236a21c3b91f5db6d4e174b348674a0f0caac06d # v5.2.9
+      - name: npm download cache (repos with package-lock.json; npm ci still installs from the lockfile)
+        if: hashFiles('package-lock.json') != ''
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.npm
+          key: npm-${{ runner.os }}-${{ hashFiles('**/package-lock.json') }}
+          restore-keys: npm-${{ runner.os }}-
       - name: Turborepo cache (repos with turbo.json; entries older than 14 days are dropped)
         if: hashFiles('turbo.json') != ''
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
