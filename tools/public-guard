@@ -18,7 +18,7 @@ AI_RE='Co-Authored-By:.*(Claude|Anthropic)|Claude-Session:|claude\.ai/code/sessi
 LINK_RE='claude\.ai/(artifact|chat|project)/'
 IMG_RE='\.(png|jpe?g|webp|gif|heic|avif|tiff?)$'
 IMG_OK_RE='(^|/)(assets|public)/'
-TAG_RE='$GPSLatitude or $GPSPosition or $Make or $Model or $SerialNumber or $DateTimeOriginal or $OwnerName or $Artist'
+TAG_RE="\$GPSLatitude or \$GPSPosition or \$Make or \$Model or \$SerialNumber or \$DateTimeOriginal or \$OwnerName or \$Artist"
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
@@ -87,7 +87,7 @@ check_ident() {
     while IFS= read -r w; do
       n=$((n + 1))
       [ -n "$w" ] || continue
-      printf '%s\n' "$ident" | grep -qaiwF -- "$w" && bad "$who: the name or email is list word $n; use a public one: git config user.email <address>"
+      grep -qaiwF -- "$w" <<<"$ident" && bad "$who: the name or email is list word $n; use a public one: git config user.email <address>"
     done <"$tmp/words"
   fi
   if [ -n "$public_email" ] && [ "${email,,}" != "${public_email,,}" ]; then
@@ -122,7 +122,7 @@ check_image() {
   [[ $path =~ $IMG_RE ]] || return 0
   [[ $path =~ $IMG_OK_RE ]] || bad "$path: images live in an assets/ or public/ folder (screenshots: docs/assets/)"
   if command -v exiftool >/dev/null; then
-    if [ -n "$(exiftool -q -q -if "$TAG_RE" -p '$FileName' "$file" 2>/dev/null)" ]; then
+    if [ -n "$(exiftool -q -q -if "$TAG_RE" -p "\$FileName" "$file" 2>/dev/null)" ]; then
       bad "$path: has camera, place or owner tags; strip them: exiftool -all= $path"
     fi
   else

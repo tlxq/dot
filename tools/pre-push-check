@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# The kit's pre-push job (run by lefthook with use_stdin: git's lines "<local ref> <local sha> <remote ref> <remote sha>").
+# A branch delete (`git push --delete`) sends local sha 0000… and pushes nothing: nothing to check. Otherwise `mise run check`;
+# its whole output also goes to check.log in the git dir (a worktree has its own), so a failing test's name stays readable
+# when the push's output was cut short (a grep, a tail).
+in=; [ -t 0 ] || in=$(cat)   # a terminal (a manual run) has no push lines to wait for
+if [ -n "$in" ] && printf '%s\n' "$in" | awk '$2 !~ /^0+$/ {f=1} END {exit f}'; then
+  echo "branch delete: nothing to check"
+  exit 0
+fi
+log=$(git rev-parse --git-dir)/check.log
+set -o pipefail
+mise run check 2>&1 | tee "$log" || { echo "check failed; the whole output: $log"; exit 1; }
